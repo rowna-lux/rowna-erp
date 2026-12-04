@@ -9,7 +9,16 @@ var ERP = window.ERP, U = ERP.U, esc = U.esc, KEY = "rowna-ssattr-v1";
 function st() { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } }
 function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
 var T = null, running = false, stopReq = false, HV2 = false, HV25 = false;   /* HV2: 도우미 2.4 이상 */
-async function targets() { if (T) return T; var j = await ERP.loadFile("ss_targets"); T = j.rows.map(function (a) { return { ch: a[0], code: a[1], name: a[2], cat: a[3], brand: a[4], sold: a[5] }; }); return T; }
+var NEWCH = {};   /* 12/4: 커머스API 판매중 목록에서 새로 들어온 상품(기존 ss_targets에 없던 것) */
+async function targets() { if (T) return T; var j = await ERP.loadFile("ss_targets"); T = j.rows.map(function (a) { return { ch: a[0], code: a[1], name: a[2], cat: a[3], brand: a[4], sold: a[5] }; });
+  try {   /* 12/4 대표님 지시: 최근 올린 상품(맥퀸·몽클레어 등) 먼저 — localStorage 'rowna-ssattr-extra' = {at, rows:[[채널번호, 판매자코드, 상품명, 원상품번호]]} (커머스API 판매중 목록) */
+    var X = JSON.parse(localStorage.getItem("rowna-ssattr-extra") || "null");
+    if (X && X.rows && X.rows.length) { var have = {}; T.forEach(function (t) { have[String(t.ch)] = t; });
+      X.rows.forEach(function (r) { var c = String(r[0]); if (have[c]) { if (r[3] && !have[c].origin) have[c].origin = String(r[3]); return; }
+        var nm = String(r[2] || ""), br = (nm.replace(/^\[[^\]]*\]\s*/, "").match(/^[^\s]+/) || [""])[0];
+        T.push({ ch: c, code: r[1] || "", name: nm, cat: "", brand: br, sold: 0, origin: r[3] ? String(r[3]) : "" }); NEWCH[c] = 1; }); }
+  } catch (e) {}
+  return T; }
 
 function clean(x) { return String(x || "").replace(/\s+/g, " ").replace(/\s*추천$/, "").trim(); }   /* 네이버가 붙이는 '추천' 표시는 떼고 봄 */
 function parseAttrs(html) {
@@ -274,7 +283,7 @@ ERP.acts.ssattrrun = async function (btn) {
   var SUM2 = /반팔|반바지|숏츠|쇼츠|샌들|슬리퍼|린넨|수영|비키니|민소매|나시|캐미솔|티셔츠|자켓|재킷|셔츠|블레이저/;
   var FIRST = null; try { var fs = localStorage.getItem("rowna-ssattr-first"); if (fs) FIRST = new RegExp(fs, "i"); } catch (e) {}   /* 12/2 대표님 지시: 아워레가시 먼저 — localStorage 'rowna-ssattr-first'(정규식)에 맞는 브랜드를 맨 앞으로 */
   var tier = function (t) { var x = (t.name || "") + " " + (t.cat || ""); if (FIRST && FIRST.test(x + " " + (t.brand || ""))) return -1; return WIN2.test(x) ? 0 : SUM2.test(x) ? 2 : 1; };   /* 11/28 대표님 지시: 겨울(패딩·바람막이·어그 등) 먼저, 자켓 등 여름은 맨 나중 */
-  list.sort(function (a, b) { return (!!done[a.ch] - !!done[b.ch]) || (tier(a) - tier(b)) || (Number(b.ch) - Number(a.ch)); });   /* 11/26 대표님 지시: 안 한 상품 중 최신 등록(채널상품번호 큰 것)부터 */
+  list.sort(function (a, b) { return (!!done[a.ch] - !!done[b.ch]) || (!!NEWCH[b.ch] - !!NEWCH[a.ch]) || (NEWCH[a.ch] && NEWCH[b.ch] ? Number(b.ch) - Number(a.ch) : 0) || (tier(a) - tier(b)) || (Number(b.ch) - Number(a.ch)); });   /* 12/4: 새로 올린 상품은 계절 상관없이 최신부터 맨 앞 */   /* 11/26 대표님 지시: 안 한 상품 중 최신 등록(채널상품번호 큰 것)부터 */
   if (false) list = list.filter(function (t) { return !done[t.ch]; }).concat(list.filter(function (t) { return !!done[t.ch]; }));   /* 11/16: 숨은 속성까지 다시 채우기(v6) — 아직 안 한 상품 먼저, 예전에 한 상품은 뒤에서 다시 */
   try {   /* 11/27 대표님 지시: 컴퓨터 2대로 나눠서 — localStorage 'rowna-ssattr-part' = "0/2"(채널번호 짝수) 또는 "1/2"(홀수). 다른 컴퓨터는 기록이 따로라 이렇게 나눠야 중복 안 함 */
     var PART = String(localStorage.getItem("rowna-ssattr-part") || "").match(/^(\d+)\/(\d+)$/);
