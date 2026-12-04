@@ -289,6 +289,16 @@ ERP.acts.ssattrrun = async function (btn) {
       list = pri.concat(list.filter(function (t) { return !ps[t.ch]; }));
     }
   } catch (e) {}
+  try {   /* 12/4 대표님 지시: 실패한 상품 다시 먼저 — localStorage 'rowna-ssattr-retry' = {ch:[채널번호...], since:ISO시각}. since 뒤에 저장 완료·할 일 없음이 된 건 빼고 맨 앞으로 */
+    var RT = JSON.parse(localStorage.getItem("rowna-ssattr-retry") || "null");
+    if (RT && RT.ch && RT.ch.length && !(btn && btn.dataset && btn.dataset.fails)) {
+      var okSince = {}; (s.log || []).forEach(function (x) { if ((x.at || "") > (RT.since || "") && /저장 완료|할 일 없음/.test(x.status)) okSince[x.ch] = 1; });
+      var triedSince = {}; (s.log || []).forEach(function (x) { if ((x.at || "") > (RT.since || "")) triedSince[x.ch] = (triedSince[x.ch] || 0) + 1; });
+      var rset = {}; RT.ch.forEach(function (c) { if (!okSince[String(c)] && (triedSince[String(c)] || 0) < 2) rset[String(c)] = 1; });   /* 다시 해도 2번 실패하면 더 안 함 */
+      var rlist = (await targets()).filter(function (t) { return rset[String(t.ch)] && isRex(t); });
+      list = rlist.concat(list.filter(function (t) { return !rset[String(t.ch)]; }));
+    }
+  } catch (e) {}
   if (PART && +PART[2] > 1) list = list.filter(function (t) { return Number(String(t.ch).slice(-6)) % +PART[2] === +PART[1]; });   /* 브랜드 우선 목록에도 같은 나눔 적용 */
   ERP.toast("상품속성 자동입력 시작" + (PART ? " (" + PART[0] + " 담당)" : "") + ": 남은 " + list.length + "개 중 " + (lim === Infinity ? "전부" : lim + "개"));
   for (var i = 0; i < list.length && n < lim && !stopReq && lockMine(); i++) {
