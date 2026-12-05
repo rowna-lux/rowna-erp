@@ -157,6 +157,7 @@ async function convertOnly(origin) {
   } catch (e) { return "변환 실패(" + e.message + ")"; }
 }
 async function writePage(origin, attrs, pick, tags, skipConv) {   /* skipConv: 변환을 따로 이미 했으면 변환 단계(조작 7번·약 20초)를 빼서 빠르게 */
+  try { if (localStorage.getItem("rowna-ssattr-notag")) tags = null; } catch (e) {}   /* 12/5 시험용: 태그 없이 속성만 저장되는지 확인 */
   var opt = [];   /* '추천' 표시 유무에 따라 하나만 맞으면 되는 체크들 */
   var ops = [{ op: "waitText", text: "상품속성", ms: 30000, gap: 0 }, { op: "wait", ms: 800 },
     /* 2~7: 상세설명 스마트에디터 ONE 변환 → 뜬 창에서 [등록] (이미 변환된 상품은 버튼이 없어 자동으로 건너뜀) */
