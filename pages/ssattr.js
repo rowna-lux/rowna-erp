@@ -165,6 +165,11 @@ async function writePage(origin, attrs, pick, tags, skipConv) {   /* skipConv: �
     { op: "closed", ms: 20000, need: 5 }, { op: "switchBack" }, { op: "wait", ms: 3000 }];
   if (skipConv) ops.splice(2, 7);
   var C0 = skipConv ? -1 : 2;
+  /* 12/5: 태그를 속성보다 먼저 넣음 — 속성 고른 뒤 태그를 넣으면 저장 때 '상품속성 미입력 확인' 창이 떠서 저장이 안 되던 문제(11/27~ 태그 넣은 상품 1,000여 건) */
+  var ta = -1;
+  if (tags && tags.length && HV25) { opt.push(ops.length); ops.push({ op: "click", sel: "#anchor-tag .title-line" }); opt.push(ops.length); ops.push({ op: "wait", ms: 1200 });
+    ta = ops.length; ops.push({ op: "tagAuto", sel: TAGSEL, values: tags, max: 10, chips: CHIPS, check: '[data-nclicks-code="sch.tagcheck"]', ms: 2500 }); opt.push(ops.length); ops.push({ op: "html", sel: CHIPS, max: 20000, tagChips: 1 }); }
+  else if (tags && tags.length) { opt.push(ops.length); ops.push({ op: "click", sel: "#anchor-tag .title-line" }); opt.push(ops.length); ops.push({ op: "wait", ms: 1200 }); opt.push(ops.length); ops.push({ op: "selzAdd", sel: TAGSEL, values: tags, max: 10, mode: "create", chips: CHIPS + " .choice-label" }); opt.push(ops.length); ops.push({ op: "html", sel: CHIPS, max: 20000, tagChips: 1 }); }
   opt.push(ops.length); ops.push({ op: "waitText", text: "상품속성 선택 테이블", ms: 8000 });   /* 11/16: 표가 뜨기 전에 펼치기를 눌러 숨은 칸이 안 펼쳐지던 문제(항목 없음) */
   opt.push(ops.length); ops.push({ op: "click", text: "속성 더 입력하기" }); opt.push(ops.length); ops.push({ op: "wait", ms: 1500 });   /* 11/16: 숨은 속성 칸을 펼쳐야 고를 수 있음 */
   var pk = Object.keys(pick); if (pk.length) { opt.push(ops.length); ops.push({ op: "waitText", text: pk[pk.length - 1], ms: 15000 }); }   /* 11/3: 속성표가 늦게 그려지는 상품(신발 등)에서 칸이 생기기 전에 체크해서 '항목 없음'이 나던 문제 — 마지막 속성 이름이 보일 때까지 기다림 */
@@ -175,10 +180,6 @@ async function writePage(origin, attrs, pick, tags, skipConv) {   /* skipConv: �
       else if (a.type === "multi") { if (HV2) ops.push({ op: "check", near: k, value: v }); else [v, v + " 추천", v + "추천"].forEach(function (vv) { opt.push(ops.length); ops.push({ op: "check", near: k, value: vv }); }); }   /* 도우미 2.4부터 '값 추천'도 한 번에 찾음 — 조작 1번 */
       else { var o = a.options.filter(function (x) { return x.text === v; })[0]; ops.push({ op: "click", within: k, sel: ".selectize-input" }); ops.push({ op: "click", within: k, sel: '.selectize-dropdown-content .option[data-value="' + o.id + '"]' }); }
     }); });
-  var ta = -1;
-  if (tags && tags.length && HV25) { opt.push(ops.length); ops.push({ op: "click", sel: "#anchor-tag .title-line" }); opt.push(ops.length); ops.push({ op: "wait", ms: 1200 });
-    ta = ops.length; ops.push({ op: "tagAuto", sel: TAGSEL, values: tags, max: 10, chips: CHIPS, check: '[data-nclicks-code="sch.tagcheck"]', ms: 2500 }); opt.push(ops.length); ops.push({ op: "html", sel: CHIPS, max: 20000, tagChips: 1 }); }
-  else if (tags && tags.length) { opt.push(ops.length); ops.push({ op: "click", sel: "#anchor-tag .title-line" }); opt.push(ops.length); ops.push({ op: "wait", ms: 1200 }); opt.push(ops.length); ops.push({ op: "selzAdd", sel: TAGSEL, values: tags, max: 10, mode: "create", chips: CHIPS + " .choice-label" }); opt.push(ops.length); ops.push({ op: "html", sel: CHIPS, max: 20000, tagChips: 1 }); }
   opt.push(ops.length); ops.push({ op: "waitText", text: "상품속성 선택 테이블", ms: 8000 });   /* 11/15: 속성을 안 고르는 상품(이미 입력됨)은 0.8초 만에 확인용으로 읽어 '못 찾음'으로 일부 실패가 나던 문제 */
   ops.push({ op: "html", sel: "#attribute-table", max: 200000 });
   /* KC인증: 대표님 지시(10/28) — 'KC인증 없음 › KC 안전관리대상 아님'. KC 칸이 없는 카테고리는 건너뜀(선택 항목) */
