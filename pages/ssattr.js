@@ -183,6 +183,8 @@ async function writePage(origin, attrs, pick, tags, skipConv) {   /* skipConv: �
     }); });
   opt.push(ops.length); ops.push({ op: "waitText", text: "상품속성 선택 테이블", ms: 8000 });   /* 11/15: 속성을 안 고르는 상품(이미 입력됨)은 0.8초 만에 확인용으로 읽어 '못 찾음'으로 일부 실패가 나던 문제 */
   ops.push({ op: "html", sel: "#attribute-table", max: 200000 });
+  /* 12/5: '속성 더 입력하기'가 이제 팝업(상품속성 창)으로 열림 — 팝업 안에서 고른 값은 팝업의 [저장]을 눌러야 상품에 들어감. 이걸 안 눌러서 11/27~ 속성이 하나도 저장 안 되고 '상품속성 미입력 확인' 창이 뜨던 문제 */
+  opt.push(ops.length); ops.push({ op: "click", sel: '.modal-footer button[ng-click="vm.func.save()"]' }); opt.push(ops.length); ops.push({ op: "wait", ms: 1500 });
   /* KC인증: 대표님 지시(10/28) — 'KC인증 없음 › KC 안전관리대상 아님'. KC 칸이 없는 카테고리는 건너뜀(선택 항목) */
   /* 처음 뜨는 '안전기준 준수' 안내창은 [확인]으로 닫고, KC인증 없음 › KC 안전관리대상 아님 선택 (대표님 지시 10/29) */
   /* 안내창은 화면만 가리고 클릭(코드)은 막지 않음 — '확인' 글자 클릭은 다른 '…확인' 링크를 누를 위험이 있어 쓰지 않음 */
@@ -190,7 +192,7 @@ async function writePage(origin, attrs, pick, tags, skipConv) {   /* skipConv: �
   opt.push(ops.length); ops.push({ op: "wait", ms: 800 });
   opt.push(ops.length); ops.push({ op: "click", text: "KC 안전관리대상 아님" });
   opt.push(ops.length); ops.push({ op: "wait", ms: 600 });
-  ops.push({ op: "click", text: "저장하기" }, { op: "wait", ms: 3000 }); opt.push(ops.length); ops.push({ op: "click", text: "다음에 할래요" }); ops.push({ op: "wait", ms: 4000 }, { op: "text" });   /* 12/5: 저장 누르면 '상품속성 미입력 확인' 창이 떠서 저장이 멈추던 문제 — [다음에 할래요]를 눌러 저장을 마저 진행(창이 없으면 건너뜀). 실제 반영은 다시 열어 확인 */
+  ops.push({ op: "click", text: "저장하기" }, { op: "wait", ms: 6000 }, { op: "text" });   /* 12/5: 저장 뒤 '상품수정이 완료' 문구로 성공 판정(아래 saved) */
   var r = await ERP.helperAsk("act", { url: editUrl(origin), ops: ops });
   var res = r.results, before = ops.findIndex(function (o) { return o.op === "html" && o.sel === "#attribute-table"; }), after = parseAttrs((res[before] || {}).html || "");
   var applied = Object.keys(pick).every(function (k) { var a = after.filter(function (x) { return x.name === k; })[0]; return a && pick[k].every(function (v) { return a.selected.indexOf(v) >= 0; }); });
