@@ -231,8 +231,8 @@ async function one(t, s, opts) {
     var tp = { have: p.have || [], reg: [] }, cands = [];
     if (HV25) {   /* 2.5: 태그 확인을 저장 화면에서 같이(페이지 1번 덜 엶) */
       if (!p.have || p.have.length < 10) { try { cands = await makeTags(t, rex, p.have || []); } catch (e) { row.tagErr = e.message; } }
-    } else if (p.have && p.have.length >= 5) { tp = { have: p.have, reg: [] }; row.tagSkip = "태그 " + p.have.length + "개 있음(AI 비용 절약)"; }   /* 11/2 비용 최소화: 태그가 이미 5개 이상이면 AI 태그 생성 건너뜀(이미 작업한 상품 재확인 때 비용 0) */
-    else { try { cands = await makeTags(t, typeof rex !== "undefined" ? rex : null, []); tp = await tagProbe(origin, cands, p.have); } catch (e) { row.tagErr = e.message; } }
+    } else if (p.have && p.have.length >= 3) { tp = { have: p.have, reg: [] }; row.tagSkip = "태그 " + p.have.length + "개 있음(AI 비용 절약)"; }   /* 12/5 대표님 지시(속도 A): 기준 5개 → 3개 */   /* 11/2 비용 최소화: 태그가 이미 5개 이상이면 AI 태그 생성 건너뜀(이미 작업한 상품 재확인 때 비용 0) */
+    else { try { cands = await makeTags(t, typeof rex !== "undefined" ? rex : null, []); var NOPROBE = false; try { NOPROBE = !!localStorage.getItem("rowna-ssattr-noprobe"); } catch (e2) {} if (NOPROBE) { var hv = p.have || []; tp = { have: hv, reg: cands.filter(function (x) { return hv.indexOf(x) < 0; }).slice(0, 10 - hv.length) }; row.tagNoProbe = 1; } else tp = await tagProbe(origin, cands, p.have); } catch (e) { row.tagErr = e.message; } }   /* 12/5 속도 B: rowna-ssattr-noprobe 켜면 태그 검색확인용으로 페이지를 따로 여는 단계를 건너뜀(페이지 1~2번 덜 엶) */
     row.tags = tp.reg; row.tagsHad = tp.have.length; mk("태그");
     if (!Object.keys(c.pick).length && !needConv && !(HV25 ? cands.length : tp.reg.length)) { row.status = "할 일 없음(이미 입력·변환됨)"; return row; }
     if (opts.dry) { row.status = "미리보기(저장 안 함)"; return row; }
