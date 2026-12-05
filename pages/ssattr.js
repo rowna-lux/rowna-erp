@@ -196,7 +196,7 @@ async function writePage(origin, attrs, pick, tags, skipConv) {   /* skipConv: �
   var conv = skipConv ? null : !res[2].ok ? "변환 버튼 없음(이미 변환)" : res[6] && res[6].ok ? "변환 완료" : "변환 실패(" + [3, 4, 5, 6].map(function (i) { return res[i] && !res[i].ok && !res[i].skipped ? i + ":" + (res[i].error || "실패") : ""; }).filter(Boolean).join(",") + ")";
   var ti = -1; ops.forEach(function (o, i) { if (o.tagChips) ti = i; });
   var tr = ta >= 0 ? (res[ta] || {}) : null;
-  return { tagReg: tr ? (tr.added || []).filter(function (x) { return (tr.reg || []).indexOf(x) >= 0; }) : null, tagInfo: tr ? { checked: tr.checked, removed: (tr.removed || []).length, rmFail: tr.rmFail || [] } : null, tagsNow: ti >= 0 && res[ti] ? parseChips(res[ti].html) : null, dialogs: r.dialogs || [], conv: conv, applied: applied, opsFailed: res.filter(function (x, i) { return x && !x.ok && !x.skipped && (C0 < 0 || i < 2 || i > 8) && opt.indexOf(i) < 0; }).map(function (x) { return x.error; }), saveMsg: ((t1 + "\n" + t2).match(/[^\n]*(수정되었|저장되었|완료되었|오류|실패|입력해 주세요|확인해 주세요)[^\n]*/g) || []).slice(0, 4) };
+  return { tagReg: tr ? (tr.added || []).filter(function (x) { return (tr.reg || []).indexOf(x) >= 0; }) : null, tagInfo: tr ? { checked: tr.checked, removed: (tr.removed || []).length, rmFail: tr.rmFail || [] } : null, tagsNow: ti >= 0 && res[ti] ? parseChips(res[ti].html) : null, dialogs: r.dialogs || [], conv: conv, applied: applied, saved: /상품수정이 완료|수정되었습니다/.test(t2), attrModal: /상품속성 미입력 확인/.test(t2), opsFailed: res.filter(function (x, i) { return x && !x.ok && !x.skipped && (C0 < 0 || i < 2 || i > 8) && opt.indexOf(i) < 0; }).map(function (x) { return x.error; }), saveMsg: ((t1 + "\n" + t2).match(/[^\n]*(수정되었|저장되었|완료되었|오류|실패|입력해 주세요|확인해 주세요)[^\n]*/g) || []).slice(0, 4) };
 }
 var lastProg = Date.now();
 var NOCONV = true;   /* 11/27 대표님 지시: 스마트에디터 변환은 빼고 속성만 — 스토어봇 가격 변경 → 사방넷 상품수정 송신 때 변환이 되돌려짐(속성은 남음). 사방넷 문의 후 다시 켤지 결정 */
@@ -239,7 +239,8 @@ async function one(t, s, opts) {
     var w = await writePage(origin, p.attrs, c.pick, HV25 ? cands : tp.reg, NOCONV || (!!preConv && preConv === "변환 완료")); if (preConv) w.conv = preConv; if (w.tagReg) { row.tags = w.tagReg; row.tagInfo = w.tagInfo; } row.tagsNow = w.tagsNow; row.saveMsg = w.saveMsg; row.conv = w.conv; if (w.dialogs.length) row.saveMsg = w.dialogs.concat(row.saveMsg || []);
     mk("저장");
     var convBad = needConv && w.conv !== "변환 완료";
-    row.status = w.applied && !w.opsFailed.length && !convBad ? "저장 완료" : "일부 실패"; if (w.opsFailed.length) row.err = w.opsFailed.join(" / ");
+    row.status = w.applied && w.saved && !w.opsFailed.length && !convBad ? "저장 완료" : "일부 실패"; if (w.opsFailed.length) row.err = w.opsFailed.join(" / ");   /* 12/5 대표님 확인: 저장 버튼 누른 뒤 '상품수정이 완료' 문구가 떠야만 저장 완료(태그 넣은 상품 1,000여 건이 실제로는 저장 안 됐는데 완료로 기록되던 문제) */
+    if (!w.saved) row.err = (row.err ? row.err + " / " : "") + (w.attrModal ? "저장 안 됨: 상품속성 미입력 확인 창" : "저장 안 됨: 완료 문구 없음");
   } catch (e) { row.status = "실패"; row.err = e.message; if (/멈춤|멈췄/.test(e.message)) stopReq = true; }
   row.ms = MS; row.tok = [TOK.i, TOK.o]; row.aim = AIM;
   return row;
