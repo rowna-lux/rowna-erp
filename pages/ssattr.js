@@ -190,7 +190,7 @@ async function writePage(origin, attrs, pick, tags, skipConv) {   /* skipConv: �
   opt.push(ops.length); ops.push({ op: "wait", ms: 800 });
   opt.push(ops.length); ops.push({ op: "click", text: "KC 안전관리대상 아님" });
   opt.push(ops.length); ops.push({ op: "wait", ms: 600 });
-  ops.push({ op: "click", text: "저장하기" }, { op: "wait", ms: 5000 }, { op: "text" });
+  ops.push({ op: "click", text: "저장하기" }, { op: "wait", ms: 3000 }); opt.push(ops.length); ops.push({ op: "click", text: "다음에 할래요" }); ops.push({ op: "wait", ms: 4000 }, { op: "text" });   /* 12/5: 저장 누르면 '상품속성 미입력 확인' 창이 떠서 저장이 멈추던 문제 — [다음에 할래요]를 눌러 저장을 마저 진행(창이 없으면 건너뜀). 실제 반영은 다시 열어 확인 */
   var r = await ERP.helperAsk("act", { url: editUrl(origin), ops: ops });
   var res = r.results, before = ops.findIndex(function (o) { return o.op === "html" && o.sel === "#attribute-table"; }), after = parseAttrs((res[before] || {}).html || "");
   var applied = Object.keys(pick).every(function (k) { var a = after.filter(function (x) { return x.name === k; })[0]; return a && pick[k].every(function (v) { return a.selected.indexOf(v) >= 0; }); });
