@@ -81,6 +81,8 @@ async function readAll() {
       ((q.inv && q.inv.pages) || [qt]).forEach(function (x) { all = all.concat(parse(x, s[2])); });
     }
   }
+  /* 정산금액·정산일 없는 '정산완료'는 화면 전환 전 다른 탭 목록을 잘못 읽은 것 → 버림 (2026-12-09 창고이동 8건이 매출로 잡힌 사고) */
+  all = all.filter(function (it) { return it.st !== "정산완료" || (num(it["정산금액"]) > 0 && d8(it["정산일"])); });
   var u = {}; all.forEach(function (it) { u[it.id] = it; });   /* 같은 상품번호는 마지막(뒤 단계) 기준 */
   return { items: Object.keys(u).map(function (k) { return u[k]; }), counts: seenTab };
 }
@@ -100,7 +102,7 @@ async function apply(res) {
     /* ④ 매출: 정산완료 1건 = 매출 1줄 */
     var plat = S.PLATS.find(function (p) { return /크림|kream/i.test(p.name); });
     for (var k = 0; k < L.length; k++) {
-      var it = L[k]; if (it.st !== "정산완료" || d.sold[it.id] || !plat) continue;
+      var it = L[k]; if (it.st !== "정산완료" || !(num(it["정산금액"]) > 0) || d.sold[it.id] || !plat) continue;
       if (ERP.list("sales").some(function (s) { return (s.extra || {}).kreamItem === it.id; })) { d.sold[it.id] = 1; continue; }
       await ERP.save("sales", { id: U.uid(), date: d8(it["정산일"]) || today, orderTime: "", platformId: plat.id, productName: [r.brand, it.name || r.name, it["사이즈"]].filter(Boolean).join(" "), itemCode: r.sku || it.model, brand: r.brand || "", category: "", salePrice: num(it["정산금액"]), cost: num(r.wholesalePrice), settledAmount: num(it["정산금액"]), settleStatus: "확정", adjustment: 0, shippingFee: 0, etcAmount: 0, source: "kream_sync", memo: "크림 보관판매 정산 " + it.id + " · 판매가 칸 = 정산금액(크림 목록에 판매가 없음)", extra: { kreamItem: it.id, kwId: r.id, supplier: r.supplier || "" } });
       d.sold[it.id] = 1; sales++;
