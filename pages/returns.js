@@ -20,9 +20,10 @@ function render() {
   h += '<div class="tiles">' + ERP.tile("건수", list.length + "건") + ERP.tile("반품 순손익", lossLabel, "배송비지출 − 고객부담 반품비 + 환불손실", loss > 0 ? "" : "hl") + "</div>";
   return h + (list.length ? '<div class="table-wrap"><table><thead><tr><th>날짜</th><th>유형</th><th>상태</th><th>쇼핑몰</th><th>상품</th><th class="r">배송비 지출</th><th class="r">고객부담 반품비</th><th class="r">환불손실</th><th class="r">순손익</th></tr></thead><tbody>' + body + "</tbody></table></div>" : '<div class="panel empty"><b>등록된 반품·취소가 없어요</b></div>');
 }
-function open(r) {
+function open(r, preset) {
   var isNew = !r, fd = ERP.fd, sel = ERP.sel;
   r = r || { id: U.uid(), date: U.today(), type: "반품", status: "접수", saleId: "", orderNo: "", platformId: "", productName: "", salePrice: 0, shipCost: 7000, shipIncome: 0, refundLoss: 0, restocked: false, memo: "", dates: {}, source: "manual", extra: {} };
+  if (preset) Object.assign(r, preset);
   var lo = U.shiftMonth(U.ym(U.today()), -3);
   var sales = ERP.list("sales").filter(function (s) { return s.id === r.saleId || (s.date || "") >= lo; }).sort(function (a, b) { return (b.date || "").localeCompare(a.date || ""); });
   var f = '<div class="fg">' + fd("접수일", "date", "date", r.date) + sel("유형", "type", ["취소", "반품", "교환"], r.type) + '<div class="fd"><label>유형 바꾸기</label><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" onclick="(function(b){var s=document.querySelector(\'[name=type]\');if(s){s.value=\'반품\';s.dispatchEvent(new Event(\'change\',{bubbles:true}));}var h=document.getElementById(\'type-hint\');if(h)h.textContent=\'반품(으)로 바뀜 · 저장을 누르세요\';})(this)">반품으로</button><button type="button" class="btn" onclick="(function(b){var s=document.querySelector(\'[name=type]\');if(s){s.value=\'교환\';s.dispatchEvent(new Event(\'change\',{bubbles:true}));}var h=document.getElementById(\'type-hint\');if(h)h.textContent=\'교환(으)로 바뀜 · 저장을 누르세요\';})(this)">교환으로</button><span id="type-hint" style="font-size:12px;opacity:.75"></span></div></div>' + sel("진행 상태", "status", ["접수", "회수중", "완료"], r.status) + '<div class="fd"><label for="i-platformId">쇼핑몰</label><select id="i-platformId" name="platformId">' + ERP.platOptions(r.platformId) + "</select></div>" +
@@ -46,5 +47,7 @@ ERP.forms.returns = {
   }
 };
 ERP.acts.newret = function () { open(); };
+/* 매출 수정 화면의 '반품으로 넘기기' 버튼에서 씀 (2026-12-10 대표님) */
+ERP.retFromSale = function (sl) { var must = /머스트잇|mustit/i.test(ERP.platName(sl.platformId) || ""); open(null, { saleId: sl.id, platformId: sl.platformId || "", productName: sl.productName || "", salePrice: Number(sl.salePrice) || 0, orderNo: sl.sabangOrderNo || sl.mallOrderNo || "", shipCost: must ? 3500 : 7000 }); };
 ERP.page({ id: "returns", title: "반품·취소", render: render, badge: function () { return ERP.list("returns").filter(function (r) { return r.status !== "완료"; }).length || ""; } });
 })();
