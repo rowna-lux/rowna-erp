@@ -129,13 +129,13 @@ function viaSearchOps(ch) { return [{ op: "waitText", text: "상품목록", ms: 
   { op: "waitText", text: "상품속성", ms: 30000 }, { op: "waitText", text: "상품속성 선택 테이블", ms: 8000 }, { op: "click", text: "속성 더 입력하기" }, { op: "wait", ms: 1500 }, { op: "html", sel: "#attribute-table", max: 200000 }, { op: "text" },
   { op: "click", sel: "#anchor-tag .title-line" }, { op: "wait", ms: 1200 }, { op: "html", sel: "#anchor-tag", max: 60000 }]; }
 async function readViaSearch(ch) {
-  var r = await ERP.helperAsk("act", { url: "https://sell.smartstore.naver.com/#/products/origin-list", visible: true, ops: viaSearchOps(ch) });
+  var r = await ERP.helperAsk("act", { url: "https://sell.smartstore.naver.com/ncp/#/mg/products/origin-list", visible: true, ops: viaSearchOps(ch) });
   var res = r.results, last = res[11] || {}, url = last.url || "", origin = (url.match(/products\/edit\/(\d+)/) || [])[1];
   if (!origin) throw new Error("목록에서 수정 화면으로 못 들어감 (" + res.map(function (x, i) { return x && !x.ok ? i + ":" + (x.error || "실패") : ""; }).filter(Boolean).join(", ") + ")");
   var th = res[14] && res[14].ok && res[14].html;
   return { origin: origin, attrs: parseAttrs((res[10] || {}).html || ""), text: last.text || "", have: th ? parseChips(th) : null };
 }
-function editUrl(origin) { return "https://sell.smartstore.naver.com/#/products/edit/" + origin; }
+function editUrl(origin) { return "https://sell.smartstore.naver.com/ncp/#/mg/products/edit/" + origin; }
 async function readPage(origin) {
   var r = await ERP.helperAsk("act", { url: editUrl(origin), ops: [{ op: "waitText", text: "상품속성", ms: 30000, gap: 0 }, { op: "waitText", text: "상품속성 선택 테이블", ms: 8000 }, { op: "click", text: "속성 더 입력하기" }, { op: "wait", ms: 1500 }, { op: "html", sel: "#attribute-table", max: 200000 }, { op: "text" },
     { op: "click", sel: "#anchor-tag .title-line" }, { op: "wait", ms: 1200 }, { op: "html", sel: "#anchor-tag", max: 60000 }] });   /* 11/15: 신발·옷 등 속성표가 늦게 그려지는 상품에서 0.8초 만에 읽어 '속성칸 없음'으로 잘못 넘어가던 문제 — 속성표 글자가 보일 때까지(최대 8초) 기다림 */
@@ -207,7 +207,7 @@ var NOCONV = true;   /* 11/27 대표님 지시: 스마트에디터 변환은 빼
 var AIM = "gpt-4.1-mini";   /* 11/2 대표님 지시: 비용 최소화 — gpt-4.1(입력 $2·출력 $8 /100만토큰) 대신 mini(입력 $0.40·출력 $1.60), 약 1/5 비용 */
 var TOK = { i: 0, o: 0 };   /* 상품마다 쓴 토큰 수(비용 계산용) */
 async function loginOk() {   /* 스마트스토어 로그인이 풀렸는지 확인(풀린 채로 돌면 모든 상품이 '실패'로 기록돼 건너뛰어지던 문제) */
-  try { var d = await ERP.helperAsk("page", { url: "https://sell.smartstore.naver.com/#/products/origin-list", minLen: 100, tries: 3 }); return !/accounts\.commerce\.naver\.com|nid\.naver\.com/.test(String(d && d.url || "")); } catch (e) { return true; }
+  try { var d = await ERP.helperAsk("page", { url: "https://sell.smartstore.naver.com/ncp/#/mg/products/origin-list", minLen: 100, tries: 3 }); return !/accounts\.commerce\.naver\.com|nid\.naver\.com/.test(String(d && d.url || "")); } catch (e) { return true; }
 }
 function log(s, row) { lastProg = Date.now(); s.log = (s.log || []).concat([row]).slice(-3000); save(s); }
 function dl(s, tag) { var rows = (s.log || []).map(function (x) { return [x.at, x.ch, x.origin || "", x.status, x.name, JSON.stringify(x.pick || {}), x.why || "", x.rex || "", x.conv || "", (x.tags || []).join(" "), (x.tagsNow || []).join(" "), (x.err || "") + (x.saveMsg ? " " + x.saveMsg.join(" / ") : "")].map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(","); });
