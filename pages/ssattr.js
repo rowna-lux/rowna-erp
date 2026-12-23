@@ -320,7 +320,7 @@ ERP.acts.ssattrrun = async function (btn) {
   if (PART && +PART[2] > 1) list = list.filter(function (t) { return Number(String(t.ch).slice(-6)) % +PART[2] === +PART[1]; });   /* 브랜드 우선 목록에도 같은 나눔 적용 */
   TR("run:list " + list.length); ERP.toast("상품속성 자동입력 시작" + (PART ? " (" + PART[0] + " 담당)" : "") + ": 남은 " + list.length + "개 중 " + (lim === Infinity ? "전부" : lim + "개"));
   for (var i = 0; i < list.length && n < lim && !stopReq && lockMine(); i++) {
-    TR("one:start " + list[i].ch); var row = await one(list[i], s, {}); TR("one:end " + list[i].ch + " " + row.status);
+    TR("one:start " + list[i].ch); var row = await one(list[i], s, {}); TR("one:end " + list[i].ch + " " + row.status + " " + String(row.err || "").slice(0, 120));
     if (row.status === "실패" && /오류 429|credits|quota/i.test(row.err || "")) { stopReq = true; ERP.toast("⚠ ChatGPT(OpenAI) 크레딧이 떨어져서 멈췄어요. 충전 후 다시 시작해 주세요."); return { n: n, left: list.length - i, stopped: true }; }   /* AI 크레딧 소진은 상품 실패가 아님 — 기록하지 않고 멈춤(10/31 53건 잘못 기록됨) */
     if (row.status === "실패" && /확장이 새로고침/.test(row.err || "")) { ERP.toast("도우미가 다시 켜져서 ERP를 새로고침해요."); setTimeout(function () { location.reload(); }, 1500); return { n: n, left: list.length - i, stopped: true }; }   /* 도우미 재시작은 상품 실패가 아님 — 기록하지 않고 새로고침 */
     if (row.status === "실패" && !/시간 초과/.test(row.err || "") && !(await loginOk())) { ERP.toast("⚠ 스마트스토어 로그인이 풀려서 멈췄어요. 로그인하면 자동으로 이어서 해요."); return { n: n, left: list.length - i, loggedOut: true }; }   /* 로그인 풀림은 실패로 기록하지 않음 */
