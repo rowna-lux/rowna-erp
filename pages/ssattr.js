@@ -210,6 +210,7 @@ async function loginOk() {   /* 스마트스토어 로그인이 풀렸는지 확
   try { var d = await ERP.helperAsk("page", { url: "https://sell.smartstore.naver.com/ncp/#/mg/products/origin-list", minLen: 100, tries: 3 }); return !/accounts\.commerce\.naver\.com|nid\.naver\.com/.test(String(d && d.url || "")); } catch (e) { return true; }
 }
 function log(s, row) { lastProg = Date.now(); s.log = (s.log || []).concat([row]).slice(-3000); save(s); }
+function TR(m) { try { localStorage.setItem("rowna-ssattr-trace", new Date().toISOString().slice(11, 19) + " " + m); } catch (e) {} }   /* 12/23: 탭이 얼 때 어디서 멈췄는지 남김(작은 글자 1줄) */
 function dl(s, tag) { var rows = (s.log || []).map(function (x) { return [x.at, x.ch, x.origin || "", x.status, x.name, JSON.stringify(x.pick || {}), x.why || "", x.rex || "", x.conv || "", (x.tags || []).join(" "), (x.tagsNow || []).join(" "), (x.err || "") + (x.saveMsg ? " " + x.saveMsg.join(" / ") : "")].map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(","); });
   ERP.downloadBlob("스마트스토어_속성입력기록_" + tag + ".csv", new Blob(["﻿시각,채널상품번호,원상품번호,결과,상품명,넣은속성,AI메모,렉스몬드,에디터변환,추가태그,저장후태그,오류/저장메시지\n" + rows.join("\n")], { type: "text/csv" })); }
 
@@ -266,11 +267,11 @@ ERP.acts.ssattrrun = async function (btn) {
   if (running) { ERP.toast("이미 진행 중이에요."); return; }
   if (!(ERP.helperOn && ERP.helperOn())) { ERP.toast("크롬 확장 ‘로우나 도우미’가 꺼져 있어요."); return; }
   var lim = Number((btn && btn.dataset && btn.dataset.limit) || 0) || Infinity;
-  try { var pg = await ERP.helperAsk("ping", {}); var vv = String(pg && pg.version || "0").split(".").map(Number); HV2 = vv[0] > 2 || (vv[0] === 2 && vv[1] >= 4); HV25 = false;   /* 태그 한 번에(tagAuto): 10/30 저장 멈춤, 11/11 재시험도 태그 단계 '응답 없음(45초)' 4/12건 → 끔 */ } catch (e) { HV2 = false; HV25 = false; }
+  TR("run:ping"); try { var pg = await ERP.helperAsk("ping", {}); var vv = String(pg && pg.version || "0").split(".").map(Number); HV2 = vv[0] > 2 || (vv[0] === 2 && vv[1] >= 4); HV25 = false;   /* 태그 한 번에(tagAuto): 10/30 저장 멈춤, 11/11 재시험도 태그 단계 '응답 없음(45초)' 4/12건 → 끔 */ } catch (e) { HV2 = false; HV25 = false; }
   running = true; stopReq = false; var s = st(), done = {}; (s.log || []).forEach(function (x) { if (x.v >= 2 && /저장 완료|할 일 없음|건너뜀/.test(x.status)) done[x.ch] = Math.max(done[x.ch] || 0, x.v); });
   var SHOE = /신발|화$|화>|샌들|슬리퍼|부츠|힐|로퍼|스니커즈|뮬|플랫/;   /* 신발은 굽높이 규칙(v3) 전에 한 것을 한 번 더 봄 */
   var nf = {}; (s.log || []).forEach(function (x) { if (x.status === "실패" || x.status === "일부 실패") nf[x.ch] = (nf[x.ch] || 0) + 1; });   /* 실패·일부 실패 상품은 따로 모아 두고, 전체를 다 한 뒤 한 번에 다시 함(대표님 지시 10/30) */
-  var list = (await targets()).filter(function (t) { var d = done[t.ch] || 0; return !(d >= 6) && !nf[t.ch]; }), n = 0, fails = 0;
+  TR("run:targets"); var list = (await targets()).filter(function (t) { var d = done[t.ch] || 0; return !(d >= 6) && !nf[t.ch]; }), n = 0, fails = 0; TR("run:filter " + list.length);
   if (btn && btn.dataset && btn.dataset.redo) { list = (await targets()).filter(function (t) { return (done[t.ch] || 0) > 0 && done[t.ch] < 6 && !nf[t.ch]; }); }
   if (btn && btn.dataset && btn.dataset.fails) { list = (await targets()).filter(function (t) { return !((done[t.ch] || 0) >= 6) && nf[t.ch]; }); }   /* 실패 모음 다시 하기 */   /* 예전 기준으로 한 상품의 빈 칸 다시 채우기 */
   if (btn && btn.dataset && btn.dataset.sold) { list = list.filter(function (t) { return t.sold > 0; }); lim = Infinity; }
@@ -317,18 +318,18 @@ ERP.acts.ssattrrun = async function (btn) {
     }
   } catch (e) {}
   if (PART && +PART[2] > 1) list = list.filter(function (t) { return Number(String(t.ch).slice(-6)) % +PART[2] === +PART[1]; });   /* 브랜드 우선 목록에도 같은 나눔 적용 */
-  ERP.toast("상품속성 자동입력 시작" + (PART ? " (" + PART[0] + " 담당)" : "") + ": 남은 " + list.length + "개 중 " + (lim === Infinity ? "전부" : lim + "개"));
+  TR("run:list " + list.length); ERP.toast("상품속성 자동입력 시작" + (PART ? " (" + PART[0] + " 담당)" : "") + ": 남은 " + list.length + "개 중 " + (lim === Infinity ? "전부" : lim + "개"));
   for (var i = 0; i < list.length && n < lim && !stopReq && lockMine(); i++) {
-    var row = await one(list[i], s, {});
+    TR("one:start " + list[i].ch); var row = await one(list[i], s, {}); TR("one:end " + list[i].ch + " " + row.status);
     if (row.status === "실패" && /오류 429|credits|quota/i.test(row.err || "")) { stopReq = true; ERP.toast("⚠ ChatGPT(OpenAI) 크레딧이 떨어져서 멈췄어요. 충전 후 다시 시작해 주세요."); return { n: n, left: list.length - i, stopped: true }; }   /* AI 크레딧 소진은 상품 실패가 아님 — 기록하지 않고 멈춤(10/31 53건 잘못 기록됨) */
     if (row.status === "실패" && /확장이 새로고침/.test(row.err || "")) { ERP.toast("도우미가 다시 켜져서 ERP를 새로고침해요."); setTimeout(function () { location.reload(); }, 1500); return { n: n, left: list.length - i, stopped: true }; }   /* 도우미 재시작은 상품 실패가 아님 — 기록하지 않고 새로고침 */
     if (row.status === "실패" && !/시간 초과/.test(row.err || "") && !(await loginOk())) { ERP.toast("⚠ 스마트스토어 로그인이 풀려서 멈췄어요. 로그인하면 자동으로 이어서 해요."); return { n: n, left: list.length - i, loggedOut: true }; }   /* 로그인 풀림은 실패로 기록하지 않음 */
-    log(s, row); n++; ERP.render();
+    log(s, row); n++; TR("log ok"); ERP.render(); TR("render ok");
     fails = row.status === "실패" ? fails + (/시간 초과/.test(row.err || "") ? 5 : 1) : 0;   /* 시간 초과가 한 번 나면 뒤 상품도 줄줄이 막혀서(기록상 재시작하면 풀림) 바로 1분 쉬고 다시 시작 */
     if (fails >= 5) { ERP.toast("⚠ 5개 연속 실패라 멈췄어요. 기록을 확인해 주세요."); break; }
-    if (n % 200 === 0) dl(s, new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-"));   /* 기록 파일은 200개마다만(자주 받으면 탭이 멈춤) */
+    if (false && n % 200 === 0) dl(s, new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-"));   /* 기록 파일은 200개마다만(자주 받으면 탭이 멈춤) */
   }
-  running = false; if (n >= 20) dl(s, "끝_" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")); ERP.toast("상품속성 자동입력: " + n + "개 처리했어요."); ERP.render();
+  running = false; if (false && n >= 20) dl(s, "끝_" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")); ERP.toast("상품속성 자동입력: " + n + "개 처리했어요."); ERP.render();
   return { n: n, left: list.length - i, failStop: fails >= 5, stopped: stopReq };
 };
 /* 끝까지 자동: 이전 상품 빈 칸·태그 → 나머지 전체. 연속 실패(로그인 풀림 등)면 1분 쉬고 다시, 최대 30번 */
