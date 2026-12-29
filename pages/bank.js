@@ -156,7 +156,7 @@ function renderTimeline(d, now) {
 function renderCard() {
   var d = CP(), w = ERP.canWrite("purchases"), now = U.today().slice(0, 7), lb = lastBal();
   var M = [0, 1, 2, 3, 4, 5].map(function (k) { var ym = addM(now, k); return { ym: ym, p: monthPlan(ym) }; });
-  var h = '<div class="tiles">' + ERP.tile("이번 달 나갈 돈", won(M[0].p.total) + "원", "카드 " + won(M[0].p.card) + " · 고정 " + won(M[0].p.fixed), "hl") + ERP.tile("다음 달 나갈 돈", won(M[1].p.total) + "원", "카드 " + won(M[1].p.card) + " · 고정 " + won(M[1].p.fixed)) + ERP.tile("통장 잔액", lb ? won(lb.bal) + "원" : "–", lb ? lb.date + " 기준 (통장 탭 엑셀)" : "통장 엑셀을 올리면 보여요") + ERP.tile("잔액 − 이번 달", lb ? won(lb.bal - M[0].p.total) + "원" : "–", "남는 돈(크림 정산 예정 제외)") + "</div>";
+  var h = (ERP.fundBotPanel ? ERP.fundBotPanel() : "") + '<div class="tiles">' + ERP.tile("이번 달 나갈 돈", won(M[0].p.total) + "원", "카드 " + won(M[0].p.card) + " · 고정 " + won(M[0].p.fixed), "hl") + ERP.tile("다음 달 나갈 돈", won(M[1].p.total) + "원", "카드 " + won(M[1].p.card) + " · 고정 " + won(M[1].p.fixed)) + ERP.tile("통장 잔액", lb ? won(lb.bal) + "원" : "–", lb ? lb.date + " 기준 (통장 탭 엑셀)" : "통장 엑셀을 올리면 보여요") + ERP.tile("잔액 − 이번 달", lb ? won(lb.bal - M[0].p.total) + "원" : "–", "남는 돈(크림 정산 예정 제외)") + "</div>";
   h += '<div class="panel"><h2>📅 앞으로 6개월 나갈 돈</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>월</th>' + d.cards.map(function (c) { return '<th class="r">' + esc(c.name) + (c.payDay ? "<br><small>" + esc(c.payDay) + "일 결제</small>" : "") + "</th>"; }).join("") + '<th class="r">카드 합계</th><th class="r">고정 지출</th><th class="r">합계</th></tr></thead><tbody>' +
     M.map(function (m) { return "<tr" + (m.ym === now ? ' style="font-weight:600"' : "") + "><td>" + m.ym + "</td>" + d.cards.map(function (c) { return '<td class="r num">' + (m.p.byCard[c.id] ? won(m.p.byCard[c.id]) : "") + "</td>"; }).join("") + '<td class="r num">' + won(m.p.card) + '</td><td class="r num">' + won(m.p.fixed) + '</td><td class="r num"><b>' + won(m.p.total) + "</b></td></tr>"; }).join("") + "</tbody></table></div></div>";
   h += '<div class="panel"><h2>🗓 앞으로 180일 결제 일정 (날짜별)</h2><p class="muted" style="margin-top:0">카드 결제일·고정지출 지급일 기준. 월 합계 300만 넘으면 ⚠ 폭탄 표시.</p>' + renderTimeline(d, now) + '</div>';
@@ -203,5 +203,6 @@ function bind(root) {
   var q = root.querySelector("#bk-q"); if (q) q.onchange = function () { v.bkQ = q.value.trim(); ERP.render(); };
   root.querySelectorAll("[data-bkm]").forEach(function (b) { b.onclick = async function () { var a = b.dataset.bkm.split("§"), d = D(), r = d.rows.find(function (x) { return x.id === a[0]; }); if (!r || !ERP.kbPayGroup) return; b.disabled = true; var n2 = await ERP.kbPayGroup(a[1], r.date); r.match = "크림 매입 " + a[1].replace("|", " ") + " 입금 (" + n2 + "줄)"; await save(d); ERP.render(); }; });
 }
+ERP.fund = { D: D, CP: CP, timeline: timeline, lastBal: lastBal, monthPlan: monthPlan, forecastStats: forecastStats, addM: addM };   /* 자금 봇(fundbot.js)이 씀 */
 ERP.page({ id: "bank", title: "자금관리", roles: ["owner", "accountant"], render: render, bind: bind });
 })();
