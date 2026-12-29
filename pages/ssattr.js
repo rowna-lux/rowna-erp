@@ -125,7 +125,7 @@ async function tagProbe(origin, cands, known) {   /* 저장하지 않는 시험:
 /* 원상품번호를 몰라도: 상품 조회/수정 목록에서 채널상품번호로 검색 → [수정] 클릭 → 수정 화면으로 이동 (주소에서 원상품번호를 알아냄) */
 function viaSearchOps(ch) { return [{ op: "waitText", text: "상품목록", ms: 30000, gap: 0 }, { op: "wait", ms: 1500 },
   { op: "fill", sel: 'textarea[ng-model="vm.searchFormData.searchKeyword"]', value: String(ch) }, { op: "click", text: "검색", sel: null }, { op: "wait", ms: 3500 },
-  { op: "click", sel: 'button[data-nclicks-code="itg.edit"]', retry: 8 },
+  { op: "click", sel: 'button[data-nclicks-code="itg.edit"]', retry: 4, stopOnFail: true },   /* 12/29 대표님 지시: 수정 화면에 못 들어가는 상품은 기다리지 말고 바로 건너뜀(뒤 단계 30초씩 기다리느라 55건에 1시간 반 걸림) → 실패 모음으로 끝에 한 번에 */
   { op: "waitText", text: "상품속성", ms: 30000 }, { op: "waitText", text: "상품속성 선택 테이블", ms: 8000 }, { op: "click", text: "속성 더 입력하기" }, { op: "wait", ms: 1500 }, { op: "html", sel: "#attribute-table", max: 200000 }, { op: "text" },
   { op: "click", sel: "#anchor-tag .title-line" }, { op: "wait", ms: 1200 }, { op: "html", sel: "#anchor-tag", max: 60000 }]; }
 async function readViaSearch(ch) {
@@ -325,7 +325,7 @@ ERP.acts.ssattrrun = async function (btn) {
     if (row.status === "실패" && /확장이 새로고침/.test(row.err || "")) { ERP.toast("도우미가 다시 켜져서 ERP를 새로고침해요."); setTimeout(function () { location.reload(); }, 1500); return { n: n, left: list.length - i, stopped: true }; }   /* 도우미 재시작은 상품 실패가 아님 — 기록하지 않고 새로고침 */
     if (row.status === "실패" && !/시간 초과/.test(row.err || "") && !(await loginOk())) { ERP.toast("⚠ 스마트스토어 로그인이 풀려서 멈췄어요. 로그인하면 자동으로 이어서 해요."); return { n: n, left: list.length - i, loggedOut: true }; }   /* 로그인 풀림은 실패로 기록하지 않음 */
     log(s, row); n++; TR("log ok"); ERP.render(); TR("render ok");
-    fails = row.status === "실패" ? fails + (/시간 초과/.test(row.err || "") ? 5 : 1) : 0;   /* 시간 초과가 한 번 나면 뒤 상품도 줄줄이 막혀서(기록상 재시작하면 풀림) 바로 1분 쉬고 다시 시작 */
+    fails = row.status === "실패" && !/수정 화면으로 못 들어감/.test(row.err || "") ? fails + (/시간 초과/.test(row.err || "") ? 5 : 1) : row.status === "실패" ? fails : 0;   /* 12/29: '수정 화면 못 들어감'은 로그인 확인(loginOk) 통과한 상품 문제라 연속 실패로 세지 않음 */   /* 시간 초과가 한 번 나면 뒤 상품도 줄줄이 막혀서(기록상 재시작하면 풀림) 바로 1분 쉬고 다시 시작 */
     if (fails >= 5) { ERP.toast("⚠ 5개 연속 실패라 멈췄어요. 기록을 확인해 주세요."); break; }
     if (false && n % 200 === 0) dl(s, new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-"));   /* 기록 파일은 200개마다만(자주 받으면 탭이 멈춤) */
   }
