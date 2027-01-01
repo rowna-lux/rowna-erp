@@ -209,7 +209,7 @@ var TOK = { i: 0, o: 0 };   /* 상품마다 쓴 토큰 수(비용 계산용) */
 async function loginOk() {   /* 스마트스토어 로그인이 풀렸는지 확인(풀린 채로 돌면 모든 상품이 '실패'로 기록돼 건너뛰어지던 문제) */
   try { var d = await ERP.helperAsk("page", { url: "https://sell.smartstore.naver.com/ncp/#/mg/products/origin-list", minLen: 100, tries: 3 }); return !/accounts\.commerce\.naver\.com|nid\.naver\.com/.test(String(d && d.url || "")); } catch (e) { return true; }
 }
-function log(s, row) { lastProg = Date.now(); s.log = (s.log || []).concat([row]).slice(-3000); save(s); }
+function log(s, row) { lastProg = Date.now(); s.log = (s.log || []).concat([row]).slice(-3000); if (row && row.ch && row.v >= 2 && /저장 완료|할 일 없음|건너뜀/.test(row.status || "")) { s.done = s.done || {}; s.done[row.ch] = Math.max(s.done[row.ch] || 0, row.v); } save(s); }   /* 1/1 대표님 지시 "없는 것만": 기록이 3000건에서 잘려도 입력 끝난 상품은 s.done에 남겨 다시 열지 않음 */
 function TR(m) { try { localStorage.setItem("rowna-ssattr-trace", new Date().toISOString().slice(11, 19) + " " + m); } catch (e) {} }   /* 12/23: 탭이 얼 때 어디서 멈췄는지 남김(작은 글자 1줄) */
 function dl(s, tag) { var rows = (s.log || []).map(function (x) { return [x.at, x.ch, x.origin || "", x.status, x.name, JSON.stringify(x.pick || {}), x.why || "", x.rex || "", x.conv || "", (x.tags || []).join(" "), (x.tagsNow || []).join(" "), (x.err || "") + (x.saveMsg ? " " + x.saveMsg.join(" / ") : "")].map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(","); });
   ERP.downloadBlob("스마트스토어_속성입력기록_" + tag + ".csv", new Blob(["﻿시각,채널상품번호,원상품번호,결과,상품명,넣은속성,AI메모,렉스몬드,에디터변환,추가태그,저장후태그,오류/저장메시지\n" + rows.join("\n")], { type: "text/csv" })); }
@@ -269,6 +269,7 @@ ERP.acts.ssattrrun = async function (btn) {
   var lim = Number((btn && btn.dataset && btn.dataset.limit) || 0) || Infinity;
   TR("run:ping"); try { var pg = await ERP.helperAsk("ping", {}); var vv = String(pg && pg.version || "0").split(".").map(Number); HV2 = vv[0] > 2 || (vv[0] === 2 && vv[1] >= 4); HV25 = false;   /* 태그 한 번에(tagAuto): 10/30 저장 멈춤, 11/11 재시험도 태그 단계 '응답 없음(45초)' 4/12건 → 끔 */ } catch (e) { HV2 = false; HV25 = false; }
   running = true; stopReq = false; var s = st(), done = {}; (s.log || []).forEach(function (x) { if (x.v >= 2 && /저장 완료|할 일 없음|건너뜀/.test(x.status)) done[x.ch] = Math.max(done[x.ch] || 0, x.v); });
+  s.done = s.done || {}; Object.keys(done).forEach(function (c) { s.done[c] = Math.max(s.done[c] || 0, done[c]); }); Object.keys(s.done).forEach(function (c) { done[c] = Math.max(done[c] || 0, s.done[c]); }); save(s);   /* 1/1: 입력 끝난 상품 기록 합치기 */
   var SHOE = /신발|화$|화>|샌들|슬리퍼|부츠|힐|로퍼|스니커즈|뮬|플랫/;   /* 신발은 굽높이 규칙(v3) 전에 한 것을 한 번 더 봄 */
   var nf = {}; (s.log || []).forEach(function (x) { if (x.status === "실패" || x.status === "일부 실패") nf[x.ch] = (nf[x.ch] || 0) + 1; });   /* 실패·일부 실패 상품은 따로 모아 두고, 전체를 다 한 뒤 한 번에 다시 함(대표님 지시 10/30) */
   TR("run:targets"); var list = (await targets()).filter(function (t) { var d = done[t.ch] || 0; return !(d >= 6) && !nf[t.ch]; }), n = 0, fails = 0; TR("run:filter " + list.length);
